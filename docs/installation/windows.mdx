@@ -48,6 +48,8 @@ Diese Dokumentation geht davon aus, dass evcc in `c:\evcc` liegt.
 Diese Anweisungen wurden mit Windows 10 erstellt.
 :::
 
+### Mit der Windows Aufgabenplanung
+
 - Beginnt in der Suchleiste von Windows 10 mit der Eingabe des Wortes `Aufgabenplanung`. Bereits nach wenigen Buchstaben sollte diese als Treffer mit der höchsten Übereinstimmung angezeigt werden und kann auf der rechten Seite mit `Als Administrator ausführen` gestartet werden:
 
 ![Windows 10 Aufgabenplanung](win10-srv/win10-srv-1.png)
@@ -85,6 +87,98 @@ Diese Anweisungen wurden mit Windows 10 erstellt.
 - Unbedingt den Haken bei `Aufgabe beenden, falls Ausführung länger als:` entfernen, sonst wunderst du dich, das evcc auf einmal nicht mehr läuft.
 
 ![Einstellungen](win10-srv/win10-srv-9.png)
+
+- Du bist fertig! 🎉
+
+- Die Aufgabe kann nun manuell gestartet oder über einen Reboot getestet werden. Zur Kontrolle mit dem Browser von einem anderen System auf `http://localhost:7070` zugreifen.
+
+### Als echter Windows Dienst
+
+Diese Lösung benutzt sie Software NSSM (Non-Sucking Service Manager). NSSM ist ein Service Helper, d.h sie dient dazu, eine Windows Applikation so zu "verpacken", dass Windows sie als Dienst ausführen kann. Es handelt sich um eine Software, die einerseits die geforderten Schnittstellen für Windows mitbringt, um als Dienst ausgeführt werden zu können, d.h. z.B. vom Windows Service Manager gestartet und gestoppt werden zu können, und auf der anderen Seite eine beliebige Windows Applikation ausführen kann, die diese Schnittstellen nicht besitzt. NSSM überwacht dabei im Gegensatz zu manchen anderen Service Helpern, ob die Applikation, die es als Dienst startet, sich vorzeitig wegen eines Fehlers beendet, spricht abstürzt, und kann sie in diesem Fall neu starten. Außerdem bietet NSSM eine graphische Benutzeroberfläche, in der man alle Einstellungen für die Einrichtung eines Dienstes eingeben kann.
+
+:::important
+Die Einrichtung von EVCC als Service erfordert Administratorrechte. Du musst auf dem Zielrechner Zugang zu einem Administrator-Account haben.
+:::
+
+- als erstes Lade dir das latest release von NSSM herunter von [https://nssm.cc/download](https://nssm.cc/download)
+- Kopiere die heruntergeladene *.zip-Datei in ein Installationverzeichnis deiner Wahl, z.B. C:\Tools\nssm
+- Entpacke die *.zip-Datei (z.B. per Doppelklick auf die Datei)
+- Es gibt nun einen neuen Unterordner `nssm-2.24` (Name weicht je nach Version von NSSM ab).
+- Öffne ein Terminal/Eingabeaufforderung und wechsle das aktuelle Verzeichnis auf den Pfad `C:\Tools\nssm\nssm-2.24\win64`
+
+  ```sh
+  cd "C:\Tools\nssm\nssm-2.24\win64"
+  ```
+
+- Starte NSSM mit dem folgenden Befehl im Terminal Fenster (`EVCC` ist der Name des einzurichtenden Windows Dienstes und kann auch anderes gewählt werden):
+
+  ```sh
+  nssm install EVCC
+  ```
+- Du wirst aufgefordert, das Administrator-Passwort einzugeben. Dienste kann man in Windows systembedingt nur als Administrator einrichten und starten und stoppen.
+
+- Es erscheint die Benutzeroberfläche von NSSM:
+
+![NSSM GUI](nssm/nssm-Application.png)
+
+- Der Dialog hat mehrere Reiter, auf denen verschiedene Einstellungen zu wählen sind. Wir werden sie der Reihe nach durchgehen. Die im Folgenden gezeigten Einstellungen sind eine Empfehlung für EVCC und können nach eigenen Vorstellungen abgewandelt werden. Eine vollständige Anleitung zur Einrichtung von NSSM findet ihr unter [https://nssm.cc/usage](https://nssm.cc/usage).
+
+- Auf dem Reiter `Application` ist anzugeben:
+  - `Path`: der Pfad zu EVCC.exe, z.B. `C:\Tools\evcc\evcc.exe`.
+  - `Starup directory`: das übergeordnete Verzeichnis von EVCC.exe, z.B. `C:\Tools\evcc`. Wird benötigt, damit die dort abgelegte Konfigurationsdatei direkt gefunden wird.
+  - `Arguments`: hier ist "-c evcc.yaml" anzugeben, die Kommandozeilenargumente für EVCC.exe.
+
+![NSSM GUI](nssm/nssm-Application.png)
+
+- Auf dem Reiter `Details`
+
+![NSSM GUI](nssm/nssm-Details.png)
+
+- Auf dem Reiter `Log on`
+
+![NSSM GUI](nssm/nssm-Logon.png)
+
+- Auf dem Reiter `Dependencies`
+
+![NSSM GUI](nssm/nssm-Dependencies.png)
+
+- Auf dem Reiter `Process`
+
+![NSSM GUI](nssm/nssm-Process.png)
+
+- Auf dem Reiter `Shutdown`
+
+![NSSM GUI](nssm/nssm-Shutdown.png)
+
+- Auf dem Reiter `Exit action`
+
+![NSSM GUI](nssm/nssm-ExitAction.png)
+
+- Auf dem Reiter `Exit action`
+
+![NSSM GUI](nssm/nssm-ExitAction.png)
+
+- Auf dem Reiter `I/O`
+
+![NSSM GUI](nssm/nssm-IO.png)
+
+- Auf dem Reiter `File rotation`
+
+![NSSM GUI](nssm/nssm-FileRotation.png)
+
+- Auf dem Reiter `Environment`
+
+![NSSM GUI](nssm/nssm-Environment.png)
+
+- Klicke auf `Install service`.
+
+![NSSM GUI](nssm/nssm-Install.png)
+
+- NSSM trägt den Dienst in die Windows Registry ein und damit ist der Dienst eingerichtet.
+
+- Starte den Windows Service Manager ("Diesnte") über das Startmenü von Windows.
+
+- Suche nach dem Dienst `EVCC Electronic Vehicle Charge Controller` und starte ihn.
 
 - Du bist fertig! 🎉
 
