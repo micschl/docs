@@ -43,6 +43,8 @@ Führe die obigen Schritte aus und ersetze die evcc Programmdatei mit der neuen 
 
 ## evcc als Hintergrunddienst
 
+### Mit der Windows Aufgabenplanung
+
 :::note
 Diese Dokumentation geht davon aus, dass evcc in `c:\evcc` liegt.
 Diese Anweisungen wurden mit Windows 10 erstellt.
@@ -89,3 +91,101 @@ Diese Anweisungen wurden mit Windows 10 erstellt.
 - Du bist fertig! 🎉
 
 - Die Aufgabe kann nun manuell gestartet oder über einen Reboot getestet werden. Zur Kontrolle mit dem Browser von einem anderen System auf `http://localhost:7070` zugreifen.
+
+### evcc als Windows Dienst
+
+:::note
+Diese Dokumentation geht davon aus, dass evcc in `c:\Tools\evcc` liegt.
+Diese Anweisungen wurden mit Windows 11 erstellt.
+:::
+
+Ein Windows-Dienst ist ein Prozess, der unabhängig vom Benutzerkonto im Hintergrund läuft, und mit dem Windows-Dienste-Management verwaltet wird. Im Vergleich zur Windows Aufgabenplanung bietet ein Windows-Dienst den Vorteil, dass er robust in die Systemarchitektur integriert ist, kontinuierlich ohne Benutzeranmeldung laufen kann und bessere Steuerungsmöglichkeiten hinsichtlich Neustart, Fehlerbehandlung und Überwachung bietet.
+
+"evcc" unterstützt von Haus aus nicht die Service Schnittstelle von Windows. Diese Anleitung verwendet daher die Software "nssm" ("non sucking service manager") um ecvv wie einen Windows Dienst zu betreiben. "nssm" ist ein sog. *Service Helper* (oder auch *Service Wrapper*), also eine Software, die selbst als Windows Service auftritt und ein fremdes Programm, welches selbst nicht direkt als Dienst ausgeführt werden kann, zusammen mit dem Service startet und stoppt. Als Besonderheit kann "nssm" überwachen, ob sich das Programm, das es verwaltet, vorzeitig beendet und als Reaktion je nach Konfiguration den Service beenden oder das Programm geordnet neu starten. "nssm" ist Freeware und open source.
+
+- Lade das Latest release von "nssm" von [https://nssm.cc](https://nssm.cc/download) herunter.
+- Kopiere die Datei, z.B. `nssm-2.24.zip` , nach `C:\Tools\nssm\` (oder einen anderen Order deiner Wahl) und entpacke sie dort (z.B. per Rechtsklick auf die Datei und Menüpunkt *Alle extrahieren...*).
+- Es gibt nun einen neuen Ordner `nssm-2.24` in `C:\Tools\nssm\` und darin die Unterordner `win32` und `win64` jeweils mit dem Programm `nssm.exe`.
+- Öffne ein Terminal/Eingabeaufforderung (`cmd.exe`) und wechsle das Verzeichnis in den Ordner mit dem Programm `nssm.exe` für Windows 64-bit mit dem Befehl
+
+  ```sh
+  cd /D C:\Tools\nssm\nssm-2.24\win64
+  ```
+  
+  Wandle den Befehl entsprechend ab, falls du eine andere Version von nssm als 2.24 heruntergeladen hast.
+- Starte nssm mit folgendem Befehl im Terminal Fenster:
+
+  ```sh
+  nssm install EVCC
+  ```
+  Es öffnet sich das nssm-Fenster.
+- Gehe die Reiter des Dialogs der Reihe nach durch und wähle die passenden Einstellungen für evcc. Die im folgenden gezeigten Einstellungen sind als Empfehlung zu verstehen und können den eigenen Bedürfnissen angepasst werden.
+
+	
+	- *Service Name*:<br>
+	Diese unter jedem Reiter sichtbare Einstellung gibt den systeminternen Namen des Dienstes an, den du schon beim Start von *nssm* als Kommandozeilenarguemnt angegeben hattest. Unter diesem Namen wird die Konfiguration des Service in der Windows Registry abgelegt und erscheint der Dienst im Windows Taskmanager auf dem Reiter "Dienste".
+
+	- Reiter *Application*
+	![Application](win11-nssm/win11-nssm_01_Application.png)
+		- *Path*: Hier trägst du den vollen Pfad des Ordners ein, in dem sich `evcc.exe` befindet
+		- *Start directory*: Der hier eingetragene Pfad wird als aktuelles Verzeichnis für den evcc-Prozess gesetzt, wenn dieser gestartet wird.
+		- *Arguments*: Hier trägst du die Parameterliste ein, die evcc beim Start übergeben werden soll. im Bild wird mit `-c` der Pfad der Konfigurationsdatei übergeben. Da diese hier im Beispiel im Arbeitsverzeichnis von evcc liegt, ist der Dateiname ohne Pfad ausreichend. Falls gewünscht kannst du hier noch von der Option `--database` Gebrauch machen, mit der man explizit bestimmen kann, unter welchem Pfad und Namen die Datenbank von evcc gespeichert werden soll. Das ist wichtig, wenn du das [Passwort von evcc vergessen](https://docs.evcc.io/docs/faq#password-reset) hast und die Datei zurücksetzen musst. Wenn du die Option nicht angibst, wird die Datenbank im aktuellen Benutzerprofil unter  `.evcc/evcc.db` (ein verstecktes Verzeichnis) gespeichert. Wenn der Dienst aber nicht unter deinem Benutzer läuft, sondern wie hier unter dem Standard-Account *System* von Windows, dann landet `evcc.db` unter `%SystemRoot%\system32\config\systemprofile\.evcc\evcc.db`. Das heißt evcc als Service gestartet und evcc unter deinem Benutzer interkativ gestartet hat jeweils getrennte Datenbanken und du musst ganz genau aufpassen, in welcher du das Passwort zurücksetzt. Wenn du die Option `--database` konsequent angibst, kannst ihr hingegen dafür sorgen, dass `evcc.db` immer am gleichen Ort von evcc gesucht wird.
+
+	- Reiter *Details*<br>
+	![Details](win11-nssm/win11-nssm_02_Details.png)
+		- *Display Name*: Dies ist der Name des Dienstes, wie er in der Diensteverwaltung von Windows auftaucht (im Gegensatz zum Namen im Taskmanager, siehe oben). Am besten wählst du für *Display Name* und für *Service Name* den gleichen Namen, um Verwirrung vorzubeugen.
+		- *Description*: Hier kannst du angeben, was in der Windows Diensteverwaltung und im TaskManager als Beschreibung des Dienstes erscheinen soll.
+		- *Startup type*: Diese Einstellung bestimmt, ob der Dienst beim Systemstart von Windows *automatisch* gestartet werden soll oder ob du ihn immer *manuell* starten willst. Du kannst den Dienst hier auch ganz *deaktivieren*.
+
+	- Reiter *Log on*<br>
+	![Log on](win11-nssm/win11-nssm_03_Log_on.png)<br>
+	Hier bestimmst du, unter welchem Benutzerkonto dein evcc Dienst ausgeführt werden soll. Du brauchst hier nichts zu verändern. Dann läuft der Dienst unter dem Standard-Account *System*, den fast alle Dienste benutzen. Falls du hier etwas anderes einstellen willst, z.B. *evcc* unter einem speziellen Benutzerkonto laufen lassen willst, lies bitte in der [Dokumentation von *nssm*](https://nssm.cc/usage#:~:text=Log%20on-,tab) nach.
+	
+	:::important
+    Diese Einstellung wirkt sich darauf aus, wo evcc seine Datenbank `evcc.db` anlegt. Das ist wichtig, wenn du dein [evcc Passwort vergessen](https://docs.evcc.io/docs/faq#password-reset) hast (siehe Einstellung *Arguments* oben).
+    :::
+
+	- Reiter *Dependencies*<br>
+	![Dependencies](win11-nssm/win11-nssm_04_Dependencies.png)<br>
+	Hier kannst du angeben, welche anderen Dienste bereits laufen müssen, bevor Windows beim Systemstart den evcc-Dienst starten darf. Der hier angegebene Dienst `NlaSvc` ist ein Netzwerkdienst des Windows Systems. Wenn dieser gestartet ist, kannst du davon ausgehen, dass die Netzwerkinfrastruktur von Windows betriebsbereit ist. `NlaSvc` wird häufig als Dependency verwendet, um auf das Netzwerk zu warten. Ohne Netzwerk macht es wenig Sinn, evcc zu starten.
+
+	- Reiter *Process*<br>
+	![Process](win11-nssm/win11-nssm_05_Process.png)<br>
+	Auf diesem Reiter kannst du sehr spezielle Einstellungen für den Prozess des evcc-Dienstes machen. Hier musst du normalerweise nichts verändern.
+
+	- Reiter *Shutdown*<br>
+	![Shutdown](win11-nssm/win11-nssm_06_Shutdown.png)<br>
+		Auf diesem Reiter bestimmst du, wie nssm versuchen soll evcc zu stoppen, wenn der Dienst heruntergefahren wird. Du kannst die Einstellungen normalerweise so lassen, wie nssm sie hier vorschlägt. Als erstes versucht nssm dann, evcc so zu stoppen, wie wenn du es in der Eingabeaufforderung (`cmd.exe`) gestartet hättest und `Strg`+`C` drücken würdest. Beendet dies `evcc.exe` nicht innerhalb von 1500 ms (*Timeout*), sendet Windows die Nachricht `WM_CLOSE` an den evcc-Prozess. Das ist die Standard-Nachricht zum Beenden von Applikationen mit Benutzeroberfläche. *evcc* wird sie wahrscheinlich ignorieren, aber sie schadet auch nicht. Gleiches gilt für die Nachricht `WM_QUIT`, die nach weiteren 1500 ms ohne Reaktion an den evcc-Prozess gesendet wird. Nach weiteren 1500 ms ohne Reaktion wird der Prozess als letztes Mittel gewaltsam vom System beendet.
+
+	- Reiter *Exit actions*<br>
+	![Exit actions](win11-nssm/win11-nssm_07_Exit_actions.png)<br>
+	Auf diesem Reiter kannst du angeben, was passieren soll, wenn der evcc-Prozess sich unerwartet, d.h. von selbst, beendet, z.B. durch einen Absturz oder durch Drücken des Buttons "Neustart" in der Benutzeroberfläche von *evcc* im Browser. Im Beispiel ist der Dienst so konfiguriert das er in diesem Fall nach 10 Sekunden (*Delay restart by*) automatisch neu gestartet wird (*Restart application*). 
+
+	- Reiter *I/O*<br>
+	![I/O](win11-nssm/win11-nssm_08_IO.png)<br>
+	Hier kannst du die Ausgaben von 'evcc.exe' auf der Standardausgabe (`stdout`) und auf `stderr` in die angegebenen Log-Datein umleiten. Weil *evcc* ja als Dienst ausgeführt wird, ist kein Command Window sichtbar, auf dem du die Ausgaben von *evcc* sehen könntest. Wenn du das Logging wie hier im Beispiel anschaltest, muss du etwas aufpassen, dass die Logging-Einstellungen von *evcc* in der yaml-Datei nicht dauerhaft zu detailliert eingestellt sind, weil sonst die Log Dateien sehr schnell sehr groß werden und die Festplatte füllen.
+		- *Output (stdout)*: Der Pfad der Log-Datei, in die du Ausgaben von *evcc* auf `stdout` umleiten willst.
+		- *Error (stderr)*:  Der Pfad der Log-Datei, in die du Ausgaben von *evcc* auf `stderr` umleiten willst.
+	Da *evcc* auch über ein eigenes Logging verfügt, könntest du die beiden Felder auch leer lassen und damit die Ausgaben von evcc auf die Console verwerfen.
+
+	- Reiter *File rotation*<br>
+	![File rotation](win11-nssm/win11-nssm_09_File_rotation.png)<br>
+	Die Einstellungen auf dem Reiter *File Rotation* beziehen sich auf die Log-Dateien, die auf Reiter *I/O* konfiguriert sind.
+		- *Replace existing Output and/or Error files*: Damit gibst du an, dass nssm bereits existierende, alte Log-Dateien überschreiben soll, wenn der Service neu gestartet wird, anstatt diese immer weiter fortzuschreiben.
+		- *Rotate files*: Rotierendes Logging dient dazu, die Größe der einzelnen Log-Dateien zu begrenzen, indem nach einiger Zeit bzw. bei Erreichen einer Maximalgröße die aktuelle Log-Datei umbenannt und eine neue Log-Datei begonnen wird.
+		- *Rotate while service is running*: Hier gibst du an, dass die Rotation der Log-Dateien nicht nur beim Neustart des Service stattfinden soll, sondern auch im laufenden Betrieb des Service, wenn eines der Limits erreicht wird.
+		- *Restrict rotation to files older than ... seconds*: Deine Log-Dateien sollen nicht rotiert werden, wenn sie erst vor weniger als 20 Sekunden begonnen worden sind.
+		- *Restrict rotation to files bigger than ... bytes*: Deine Log-Dateien sollen nicht rotiert werden, solange sie noch kleiner als 4 Kilobyte sind.
+	
+
+	- Reiter *Environment*<br>
+	![Environment](win11-nssm/win11-nssm_10_Environment.png)<br>
+	Auf diesem Reiter könntest du Umgebungsvariablen für den Prozess des evcc-Dienstes definieren. Hier musst du normalerweise nichts angeben.
+
+Damit bist du alle Reiter der Benutzeroberfläche von *nssm* durchgegangen und kannst nun die Einstellungen mit *Install Service* in der Windows Registry speichern und somit den Dienst einrichten und starten.
+
+Anschließend solltest du die Log-Dateien von *evcc* beobachten und prüfen, ob alles korrekt läuft.
+
+Du bist fertig! 🎉
+
+Der Dienst kann nun im Diensteverwaltung von Windows gestartet und gestoppt werden. Zur Kontrolle mit dem Browser von einem anderen System auf `http://localhost:7070` zugreifen.
